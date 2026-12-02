@@ -690,15 +690,10 @@ Translate a full-form (`kind: constant`, `kind: variable`) definition into a MAD
 `name = value` definition.
 
 A definition whose `value` is a structure rather than a single value has no MAD-X equivalent and
-raises an error; one with no `value` at all takes PALS' default of zero. A MAD-X variable is a
-value and nothing else, so the error bars a PALS definition may carry are reported.
+raises an error; one with no `value` at all takes PALS' default of zero.
 """
 function _madx_constant(props::YAMLNode, pals_kind::String)
   name = node_key(props)
-  for err in ("absolute_error", "relative_error")
-    haskey(props, err) &&
-        println("$name: a MAD-X variable carries no error bar, so $err is not translated")
-  end
   haskey(props, "value") || return "$name = 0"
   value = props["value"]
   (is_map(value) || is_sequence(value)) &&
