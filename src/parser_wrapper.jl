@@ -139,8 +139,9 @@ The five tree views are:
   substituted into the lattice is *copied*, so it appears in both trees.
 
 Every mathematical expression is evaluated to a number across the expanded views
-and `adjunct` (see [`evaluate_pals_expression`](@ref);
-`random()`/`random_gauss()` are left as text). `Controller` elements are
+and `adjunct` (see [`evaluate_pals_expression`](@ref)), except one that could
+not be evaluated, such as a forward reference, which is left as text.
+`Controller` elements are
 evaluated against their own scoped variable tables. Their `variables` are
 replaced by their values, while each control keeps its `expression` as written,
 with the number it evaluates to beside it as `value` (none when the expression
@@ -206,9 +207,9 @@ quoted, e.g. `mass_of("#3He")` (a mass number carries a leading `#`). A leading
 This evaluates a standalone string, so user-defined constants and variables are
 **not** in scope — use [`parse_and_expand_pals`](@ref) for whole-lattice
 evaluation, whose expanded trees already have every expression resolved to a
-number. Throws `ArgumentError` if `expr` is not evaluable: a parse error, an
-unknown identifier or species, a `random()`/`random_gauss()` expression (which
-is intentionally deferred), or a non-finite result.
+number. `random()` and `random_gauss()` draw the next number of the random
+sequence each time. Throws `ArgumentError` if `expr` is not evaluable: a parse
+error, an unknown identifier or species, or a non-finite result.
 
 # Example
 ```julia
@@ -367,7 +368,7 @@ The node of `lat.original` that `node` came from: the text it was written as.
 
 Every value in the expanded trees is a number. This leads back to the
 expression it was evaluated from, so a program can tell, for instance, whether
-it was delayed (`expr(...)`). A parameter written by a `set` leads to that
+it was deferred (`expr(...)`). A parameter written by a `set` leads to that
 set's `value`, the text that gave it its value, not to the value it replaced.
 
 Returns `nothing` for a value the parser computed (a `FloorP` coordinate, say),
@@ -382,7 +383,7 @@ the `expanded` tree.
 lat = parse_and_expand_pals("lattice.pals.yaml")
 kn1 = lat.expanded["lat1"]["branches"][1]["ln"]["line"][2]["q2"]["MagneticMultipoleP"]["Kn1"]
 src = original_node(lat, kn1)
-startswith(String(src), "expr(")   # true if the value was delayed
+startswith(String(src), "expr(")   # true if the value was deferred
 ```
 """
 function original_node(lat::Lattices, node::YAMLNode)
@@ -523,8 +524,8 @@ only `full_expanded` carries one.
 
 Because both searched views are post-expansion, values come back already
 evaluated: a numeric value as a `Float64`, and a non-numeric one (e.g. a species
-name like `"#3He"`, or an expression expansion left unevaluated such as one using
-`random()`) verbatim as a `String`.
+name like `"#3He"`, or an expression expansion left unevaluated, such as a
+forward reference) verbatim as a `String`.
 
 The value is resolved as follows:
 

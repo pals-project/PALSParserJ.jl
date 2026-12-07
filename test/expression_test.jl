@@ -3,8 +3,8 @@ using PALSParserJ
 using PALSParserJ: parse_and_expand_pals, evaluate_pals_expression
 
 # A lattice exercising the expression evaluator: user variables, an immediate
-# expression, an expr()-delayed expression, a particle-function constant, and a
-# random_gauss() value that must stay unevaluated.
+# expression, an expr() deferred expression, a particle-function constant, and a
+# random_gauss() value, which is drawn like any other.
 const EXPR_LATTICE = """
 PALS:
   facility:
@@ -32,7 +32,7 @@ PALS:
 """
 
 # A lattice with two controllers: `ps27` has inter-referencing variables and
-# controls that use a lattice constant and a deferred random_gauss(); `chrom_a`
+# controls that use a lattice constant and a random_gauss(); `chrom_a`
 # references `ps27`'s variable via the `controller>variable` syntax.
 const CONTROLLER_LATTICE = """
 PALS:
@@ -186,11 +186,15 @@ PALS:
     @test_throws ArgumentError evaluate_pals_expression("mass_of(\"3He\")")
   end
 
+  @testset "evaluate_pals_expression: random functions draw a number" begin
+    @test isfinite(evaluate_pals_expression("0.01 + random_gauss()"))
+    @test 0 <= evaluate_pals_expression("random()") < 1
+  end
+
   @testset "evaluate_pals_expression: non-evaluable inputs throw" begin
     @test_throws ArgumentError evaluate_pals_expression("thingB")            # unknown identifier
     @test_throws ArgumentError evaluate_pals_expression("mass_of(\"nonsense\")") # unknown species
     @test_throws ArgumentError evaluate_pals_expression("mass_of(electron)") # unquoted species
-    @test_throws ArgumentError evaluate_pals_expression("0.01 + random_gauss()")  # deferred
     @test_throws ArgumentError evaluate_pals_expression("1 +")              # parse error
   end
 
@@ -213,10 +217,10 @@ PALS:
 
       # Immediate expression using a user variable.
       @test Float64(cleo["length"]) ≈ 0.1 * log(0.34)
-      # expr()-delayed expression is evaluated to a number in the expanded tree.
+      # expr() deferred expression is evaluated to a number in the expanded tree.
       @test Float64(mmp["Kn1"]) ≈ 3.74 * a_var
-      # random_gauss() is deferred: the text is left untouched.
-      @test String(mmp["Kn2"]) == "0.01 + 0.003*random_gauss()"
+      # random_gauss() is drawn, so the value is a number too.
+      @test isfinite(Float64(mmp["Kn2"]))
 
       # m_e is not part of the lattice and nothing in it refers to m_e, so it is
       # left over — evaluated all the same.
@@ -287,9 +291,9 @@ PALS:
       # Control expressions may reference lattice constants (my_const = 2).
       @test String(ps27["controls"][2]["expression"]) == "cur1 * my_const"
       @test Float64(ps27["controls"][2]["value"]) ≈ cur1 * 2.0
-      # random_gauss() stays deferred, so that control has no value.
+      # random_gauss() is drawn, so that control has a value too.
       @test String(ps27["controls"][3]["expression"]) == "0.01 + random_gauss()"
-      @test !haskey(ps27["controls"][3], "value")
+      @test isfinite(Float64(ps27["controls"][3]["value"]))
       # The parameter target spec is a name, left untouched.
       @test String(ps27["controls"][1]["parameter"]) == "Qa.*>MagneticMultipoleP.Ks2L"
 
