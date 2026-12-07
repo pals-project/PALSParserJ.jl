@@ -42,8 +42,8 @@ println("mass_of(\"electron\") = ", pj.evaluate_pals_expression("mass_of(\"elect
 # A leading expr(...) wrapper is accepted:
 println("expr(2 * pi)         = ", pj.evaluate_pals_expression("expr(2 * pi)"))
 
-# Non-evaluable strings throw ArgumentError — e.g. an unquoted species name, or
-# a deferred random_gauss(). Guard with a try/catch if the input is untrusted:
+# Non-evaluable strings throw ArgumentError — e.g. an unquoted species name.
+# Guard with a try/catch if the input is untrusted:
 try
   pj.evaluate_pals_expression("mass_of(electron)")   # unquoted → error
 catch err
