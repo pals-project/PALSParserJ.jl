@@ -30,17 +30,37 @@ names, booleans — are not expressions and are left untouched.
 Two kinds of expression are evaluated to a number in the expanded tree:
 
 - **Immediate** expressions — a bare value such as `length: 0.3 * r_electron`.
-- **Delayed** expressions wrapped in `expr(...)`, such as
-  `Kn1: expr(3.74 * a_var)`. In the fully expanded tree the distinction no
-  longer matters: both become numbers.
+  Each is evaluated once, at its place in the `facility` (or `post_expansion`)
+  list, and keeps that value even if what it uses changes later.
+- **Deferred** expressions wrapped in `expr(...)`, such as
+  `Kn1: expr(3.74 * a_var)`. These are evaluated lazily: only when a value
+  being evaluated needs one, and then all of them at the end of expansion.
 
-One case is deliberately **not** evaluated. An expression that calls `random()`
-or `random_gauss()` is left as text, so that expanding the same lattice twice
-gives byte-identical output:
+In the expanded tree both kinds are numbers. To tell them apart, follow a value
+back to its source text with `original_node` (see
+[Lattices](lattices.md)).
+
+Because deferred expressions are evaluated lazily, one may name a variable or
+element parameter defined *later* in the list. That is only an error if the
+deferred expression has to be evaluated before the thing it names is defined,
+for example because an immediate expression needs it:
 
 ```yaml
-Kn2: 0.01 + 0.003*random_gauss()   # kept verbatim in `expanded`
+- variables:
+    - var_a: expr(2 * var_b)   # fine: var_b is defined before anything needs var_a
+    - var_b: 0.3
+    - var_c: 3 * var_a         # 1.8
+    - var_d: expr(var_e)
+    - var_f: var_d             # error: var_d needs var_e, which is not yet defined
+    - var_e: 0.7
 ```
+
+The error shows up in `lat.problems`, and the value is left as text.
+
+`random()` and `random_gauss()` draw a new number each time they are
+evaluated, so expanding the same lattice twice gives different values unless a
+`random_seed` statement fixes the sequence. A deferred expression that uses one
+draws again for each value that needs it.
 
 ## Grammar
 
@@ -205,11 +225,11 @@ and in `adjunct`, where controllers end up after expansion:
         expression: 0.075*sin(cur1) + 0.3*cur2   # kept as written
         value: 0.001724847939538586              # what it evaluates to
       - parameter: Qc>MagneticMultipoleP.Kn0
-        expression: 0.01 + random_gauss()        # deferred: no value
+        expression: 0.01 + random_gauss()
+        value: 0.0073514790362471                # one draw
 ```
 
-A control whose expression is deferred, like the `random_gauss()` one here, or
-cannot be evaluated gets no `value`. The `parameter` target specification and
+A control whose expression cannot be evaluated gets no `value`. The `parameter` target specification and
 `control_type` are names, not expressions, and are left untouched.
 
 ## Evaluating a single expression
@@ -228,8 +248,7 @@ This evaluates a *standalone* string, so user-defined constants and variables
 are **not** in scope — use `parse_and_expand_pals` for whole-lattice
 evaluation, whose expanded trees already have every expression resolved. It
 throws `ArgumentError` when the string is not evaluable: a parse error, an
-unknown identifier or species, an unquoted species name, a
-`random()`/`random_gauss()` expression (intentionally deferred), or a
-non-finite result.
+unknown identifier or species, an unquoted species name, or a non-finite
+result. `random()` and `random_gauss()` draw the next number each call.
 
 A runnable version of these examples is in `examples/evaluate_expressions.jl`.

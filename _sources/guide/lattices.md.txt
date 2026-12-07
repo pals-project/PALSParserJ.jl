@@ -248,7 +248,7 @@ as. It takes a node of `expanded` as well as `full_expanded`, `adjunct` and
 
 ```julia
 src = pj.original_node(lat, kn1)        # kn1: a value node in lat.expanded
-startswith(String(src), "expr(")        # was the value delayed?
+startswith(String(src), "expr(")        # was the value deferred?
 ```
 
 A value written by a `set` leads to that set's `value`, not to the value it
@@ -395,7 +395,7 @@ carries one.
 
 Because both searched views are post-expansion, values come back already
 evaluated — a numeric value as a `Float64`, and a non-numeric one (a species name,
-or an expression expansion left unevaluated such as one using `random()`) verbatim
+or an expression expansion left unevaluated, such as a forward reference) verbatim
 as a `String`:
 
 - **Element parameter, set** — its value: a `Float64`, or a `String` when

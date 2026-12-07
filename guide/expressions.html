@@ -277,17 +277,34 @@ names, booleans — are not expressions and are left untouched.</p>
 <h2>What gets evaluated, and when<a class="headerlink" href="#what-gets-evaluated-and-when" title="Link to this heading">¶</a></h2>
 <p>Two kinds of expression are evaluated to a number in the expanded tree:</p>
 <ul class="simple">
-<li><p><strong>Immediate</strong> expressions — a bare value such as <code class="docutils literal notranslate"><span class="pre">length:</span> <span class="pre">0.3</span> <span class="pre">*</span> <span class="pre">r_electron</span></code>.</p></li>
-<li><p><strong>Delayed</strong> expressions wrapped in <code class="docutils literal notranslate"><span class="pre">expr(...)</span></code>, such as
-<code class="docutils literal notranslate"><span class="pre">Kn1:</span> <span class="pre">expr(3.74</span> <span class="pre">*</span> <span class="pre">a_var)</span></code>. In the fully expanded tree the distinction no
-longer matters: both become numbers.</p></li>
+<li><p><strong>Immediate</strong> expressions — a bare value such as <code class="docutils literal notranslate"><span class="pre">length:</span> <span class="pre">0.3</span> <span class="pre">*</span> <span class="pre">r_electron</span></code>.
+Each is evaluated once, at its place in the <code class="docutils literal notranslate"><span class="pre">facility</span></code> (or <code class="docutils literal notranslate"><span class="pre">post_expansion</span></code>)
+list, and keeps that value even if what it uses changes later.</p></li>
+<li><p><strong>Deferred</strong> expressions wrapped in <code class="docutils literal notranslate"><span class="pre">expr(...)</span></code>, such as
+<code class="docutils literal notranslate"><span class="pre">Kn1:</span> <span class="pre">expr(3.74</span> <span class="pre">*</span> <span class="pre">a_var)</span></code>. These are evaluated lazily: only when a value
+being evaluated needs one, and then all of them at the end of expansion.</p></li>
 </ul>
-<p>One case is deliberately <strong>not</strong> evaluated. An expression that calls <code class="docutils literal notranslate"><span class="pre">random()</span></code>
-or <code class="docutils literal notranslate"><span class="pre">random_gauss()</span></code> is left as text, so that expanding the same lattice twice
-gives byte-identical output:</p>
-<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">Kn2</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.01 + 0.003*random_gauss()</span><span class="w">   </span><span class="c1"># kept verbatim in `expanded`</span>
+<p>In the expanded tree both kinds are numbers. To tell them apart, follow a value
+back to its source text with <code class="docutils literal notranslate"><span class="pre">original_node</span></code> (see
+<a class="reference internal" href="lattices.html"><span class="std std-doc">Lattices</span></a>).</p>
+<p>Because deferred expressions are evaluated lazily, one may name a variable or
+element parameter defined <em>later</em> in the list. That is only an error if the
+deferred expression has to be evaluated before the thing it names is defined,
+for example because an immediate expression needs it:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">variables</span><span class="p">:</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">var_a</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">expr(2 * var_b)</span><span class="w">   </span><span class="c1"># fine: var_b is defined before anything needs var_a</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">var_b</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.3</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">var_c</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3 * var_a</span><span class="w">         </span><span class="c1"># 1.8</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">var_d</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">expr(var_e)</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">var_f</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">var_d</span><span class="w">             </span><span class="c1"># error: var_d needs var_e, which is not yet defined</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">var_e</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.7</span>
 </pre></div>
 </div>
+<p>The error shows up in <code class="docutils literal notranslate"><span class="pre">lat.problems</span></code>, and the value is left as text.</p>
+<p><code class="docutils literal notranslate"><span class="pre">random()</span></code> and <code class="docutils literal notranslate"><span class="pre">random_gauss()</span></code> draw a new number each time they are
+evaluated, so expanding the same lattice twice gives different values unless a
+<code class="docutils literal notranslate"><span class="pre">random_seed</span></code> statement fixes the sequence. A deferred expression that uses one
+draws again for each value that needs it.</p>
 </section>
 <section id="grammar">
 <h2>Grammar<a class="headerlink" href="#grammar" title="Link to this heading">¶</a></h2>
@@ -470,11 +487,11 @@ another controller. As written:</p>
 <span class="w">        </span><span class="nt">expression</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.075*sin(cur1) + 0.3*cur2</span><span class="w">   </span><span class="c1"># kept as written</span>
 <span class="w">        </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.001724847939538586</span><span class="w">              </span><span class="c1"># what it evaluates to</span>
 <span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">parameter</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Qc&gt;MagneticMultipoleP.Kn0</span>
-<span class="w">        </span><span class="nt">expression</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.01 + random_gauss()</span><span class="w">        </span><span class="c1"># deferred: no value</span>
+<span class="w">        </span><span class="nt">expression</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.01 + random_gauss()</span>
+<span class="w">        </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.0073514790362471</span><span class="w">                </span><span class="c1"># one draw</span>
 </pre></div>
 </div>
-<p>A control whose expression is deferred, like the <code class="docutils literal notranslate"><span class="pre">random_gauss()</span></code> one here, or
-cannot be evaluated gets no <code class="docutils literal notranslate"><span class="pre">value</span></code>. The <code class="docutils literal notranslate"><span class="pre">parameter</span></code> target specification and
+<p>A control whose expression cannot be evaluated gets no <code class="docutils literal notranslate"><span class="pre">value</span></code>. The <code class="docutils literal notranslate"><span class="pre">parameter</span></code> target specification and
 <code class="docutils literal notranslate"><span class="pre">control_type</span></code> are names, not expressions, and are left untouched.</p>
 </section>
 <section id="evaluating-a-single-expression">
@@ -491,9 +508,8 @@ grammar outside a lattice:</p>
 are <strong>not</strong> in scope — use <code class="docutils literal notranslate"><span class="pre">parse_and_expand_pals</span></code> for whole-lattice
 evaluation, whose expanded trees already have every expression resolved. It
 throws <code class="docutils literal notranslate"><span class="pre">ArgumentError</span></code> when the string is not evaluable: a parse error, an
-unknown identifier or species, an unquoted species name, a
-<code class="docutils literal notranslate"><span class="pre">random()</span></code>/<code class="docutils literal notranslate"><span class="pre">random_gauss()</span></code> expression (intentionally deferred), or a
-non-finite result.</p>
+unknown identifier or species, an unquoted species name, or a non-finite
+result. <code class="docutils literal notranslate"><span class="pre">random()</span></code> and <code class="docutils literal notranslate"><span class="pre">random_gauss()</span></code> draw the next number each call.</p>
 <p>A runnable version of these examples is in <code class="docutils literal notranslate"><span class="pre">examples/evaluate_expressions.jl</span></code>.</p>
 </section>
 </section>
