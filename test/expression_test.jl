@@ -4,7 +4,7 @@ using PALSParserJ: parse_and_expand_pals, evaluate_pals_expression
 
 # A lattice exercising the expression evaluator: user variables, an immediate
 # expression, an expr() deferred expression, a particle-function constant, and a
-# random_gauss() value, which is drawn like any other.
+# random_gauss() in an immediate expression, which draws a number.
 const EXPR_LATTICE = """
 PALS:
   facility:
@@ -32,7 +32,7 @@ PALS:
 """
 
 # A lattice with two controllers: `ps27` has inter-referencing variables and
-# controls that use a lattice constant and a random_gauss(); `chrom_a`
+# controls that use a lattice constant; `chrom_a`
 # references `ps27`'s variable via the `controller>variable` syntax.
 const CONTROLLER_LATTICE = """
 PALS:
@@ -52,7 +52,7 @@ PALS:
           - parameter: Qb>MagneticMultipoleP.Kn1L
             expression: cur1 * my_const
           - parameter: Qc>MagneticMultipoleP.Kn0
-            expression: 0.01 + random_gauss()
+            expression: 0.01 + cur1^2
     - chrom_a:
         kind: Controller
         control_type: RELATIVE
@@ -219,7 +219,7 @@ PALS:
       @test Float64(cleo["length"]) ≈ 0.1 * log(0.34)
       # expr() deferred expression is evaluated to a number in the expanded tree.
       @test Float64(mmp["Kn1"]) ≈ 3.74 * a_var
-      # random_gauss() is drawn, so the value is a number too.
+      # The immediate random_gauss() is drawn, so the value is a number too.
       @test isfinite(Float64(mmp["Kn2"]))
 
       # m_e is not part of the lattice and nothing in it refers to m_e, so it is
@@ -291,9 +291,8 @@ PALS:
       # Control expressions may reference lattice constants (my_const = 2).
       @test String(ps27["controls"][2]["expression"]) == "cur1 * my_const"
       @test Float64(ps27["controls"][2]["value"]) ≈ cur1 * 2.0
-      # random_gauss() is drawn, so that control has a value too.
-      @test String(ps27["controls"][3]["expression"]) == "0.01 + random_gauss()"
-      @test isfinite(Float64(ps27["controls"][3]["value"]))
+      @test String(ps27["controls"][3]["expression"]) == "0.01 + cur1^2"
+      @test Float64(ps27["controls"][3]["value"]) ≈ 0.01 + cur1^2
       # The parameter target spec is a name, left untouched.
       @test String(ps27["controls"][1]["parameter"]) == "Qa.*>MagneticMultipoleP.Ks2L"
 
