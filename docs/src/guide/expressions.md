@@ -59,8 +59,21 @@ The error shows up in `lat.problems`, and the value is left as text.
 
 `random()` and `random_gauss()` draw a new number each time they are
 evaluated, so expanding the same lattice twice gives different values unless a
-`random_seed` statement fixes the sequence. A deferred expression that uses one
-draws again for each value that needs it.
+`random_seed` statement fixes the sequence. Random number functions may only be
+used in **immediate** expressions. One in a deferred expression — an `expr(...)`
+value, a deferred `set` value, or a controller's control expression (which is
+always deferred) — is reported as a problem in `lat.problems`.
+
+A deferred expression may still use a variable whose immediate value was drawn.
+The variable keeps the number it drew, so every use sees the same number:
+
+```yaml
+- variables:
+    - err: 1e-4 * random_gauss()     # drawn once, here
+- q1: {kind: Quadrupole, MagneticMultipoleP: {Kn1: expr(1 + err)}}  # fine
+- q2: {kind: Quadrupole, MagneticMultipoleP: {Kn1: expr(1 + err)}}  # same number as q1
+- q3: {kind: Quadrupole, MagneticMultipoleP: {Kn1: expr(1 + random_gauss())}}  # problem
+```
 
 ## Grammar
 
@@ -208,7 +221,7 @@ another controller. As written:
       - parameter: Qa.*>MagneticMultipoleP.Ks2L
         expression: 0.075*sin(cur1) + 0.3*cur2
       - parameter: Qc>MagneticMultipoleP.Kn0
-        expression: 0.01 + random_gauss()
+        expression: 0.01 + cur1^2
 ```
 
 and in `adjunct`, where controllers end up after expansion:
@@ -225,8 +238,8 @@ and in `adjunct`, where controllers end up after expansion:
         expression: 0.075*sin(cur1) + 0.3*cur2   # kept as written
         value: 0.001724847939538586              # what it evaluates to
       - parameter: Qc>MagneticMultipoleP.Kn0
-        expression: 0.01 + random_gauss()
-        value: 0.0073514790362471                # one draw
+        expression: 0.01 + cur1^2
+        value: 0.010529
 ```
 
 A control whose expression cannot be evaluated gets no `value`. The `parameter` target specification and
