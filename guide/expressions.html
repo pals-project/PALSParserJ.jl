@@ -303,8 +303,19 @@ for example because an immediate expression needs it:</p>
 <p>The error shows up in <code class="docutils literal notranslate"><span class="pre">lat.problems</span></code>, and the value is left as text.</p>
 <p><code class="docutils literal notranslate"><span class="pre">random()</span></code> and <code class="docutils literal notranslate"><span class="pre">random_gauss()</span></code> draw a new number each time they are
 evaluated, so expanding the same lattice twice gives different values unless a
-<code class="docutils literal notranslate"><span class="pre">random_seed</span></code> statement fixes the sequence. A deferred expression that uses one
-draws again for each value that needs it.</p>
+<code class="docutils literal notranslate"><span class="pre">random_seed</span></code> statement fixes the sequence. Random number functions may only be
+used in <strong>immediate</strong> expressions. One in a deferred expression — an <code class="docutils literal notranslate"><span class="pre">expr(...)</span></code>
+value, a deferred <code class="docutils literal notranslate"><span class="pre">set</span></code> value, or a controller’s control expression (which is
+always deferred) — is reported as a problem in <code class="docutils literal notranslate"><span class="pre">lat.problems</span></code>.</p>
+<p>A deferred expression may still use a variable whose immediate value was drawn.
+The variable keeps the number it drew, so every use sees the same number:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">variables</span><span class="p">:</span>
+<span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">err</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1e-4 * random_gauss()</span><span class="w">     </span><span class="c1"># drawn once, here</span>
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">q1</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="nv">Quadrupole</span><span class="p p-Indicator">,</span><span class="nt"> MagneticMultipoleP</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">Kn1</span><span class="p">:</span><span class="w"> </span><span class="nv">expr(1 + err)</span><span class="p p-Indicator">}}</span><span class="w">  </span><span class="c1"># fine</span>
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">q2</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="nv">Quadrupole</span><span class="p p-Indicator">,</span><span class="nt"> MagneticMultipoleP</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">Kn1</span><span class="p">:</span><span class="w"> </span><span class="nv">expr(1 + err)</span><span class="p p-Indicator">}}</span><span class="w">  </span><span class="c1"># same number as q1</span>
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">q3</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="nv">Quadrupole</span><span class="p p-Indicator">,</span><span class="nt"> MagneticMultipoleP</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">Kn1</span><span class="p">:</span><span class="w"> </span><span class="nv">expr(1 + random_gauss())</span><span class="p p-Indicator">}}</span><span class="w">  </span><span class="c1"># problem</span>
+</pre></div>
+</div>
 </section>
 <section id="grammar">
 <h2>Grammar<a class="headerlink" href="#grammar" title="Link to this heading">¶</a></h2>
@@ -472,7 +483,7 @@ another controller. As written:</p>
 <span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">parameter</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Qa.*&gt;MagneticMultipoleP.Ks2L</span>
 <span class="w">        </span><span class="nt">expression</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.075*sin(cur1) + 0.3*cur2</span>
 <span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">parameter</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Qc&gt;MagneticMultipoleP.Kn0</span>
-<span class="w">        </span><span class="nt">expression</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.01 + random_gauss()</span>
+<span class="w">        </span><span class="nt">expression</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.01 + cur1^2</span>
 </pre></div>
 </div>
 <p>and in <code class="docutils literal notranslate"><span class="pre">adjunct</span></code>, where controllers end up after expansion:</p>
@@ -487,8 +498,8 @@ another controller. As written:</p>
 <span class="w">        </span><span class="nt">expression</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.075*sin(cur1) + 0.3*cur2</span><span class="w">   </span><span class="c1"># kept as written</span>
 <span class="w">        </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.001724847939538586</span><span class="w">              </span><span class="c1"># what it evaluates to</span>
 <span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">parameter</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Qc&gt;MagneticMultipoleP.Kn0</span>
-<span class="w">        </span><span class="nt">expression</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.01 + random_gauss()</span>
-<span class="w">        </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.0073514790362471</span><span class="w">                </span><span class="c1"># one draw</span>
+<span class="w">        </span><span class="nt">expression</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.01 + cur1^2</span>
+<span class="w">        </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.010529</span>
 </pre></div>
 </div>
 <p>A control whose expression cannot be evaluated gets no <code class="docutils literal notranslate"><span class="pre">value</span></code>. The <code class="docutils literal notranslate"><span class="pre">parameter</span></code> target specification and
