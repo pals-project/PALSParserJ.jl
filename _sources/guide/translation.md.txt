@@ -238,7 +238,7 @@ and their SciBmad/Bmad/MAD-X equivalents.
 - Note (MAD-X): edge1_int --> `fint = 0.5, hgap = 2*edge1_int`, edge2_int -->
   `fintx`/`hgapx`; h1 --> h1, h2 --> h2; tilt_ref --> tilt.
 - Note (MAD-X): a MAD-X sbend is always an arc with vertically pure multipoles, so a
-  `ref_geometry` other than `ARC`, or a `multipole_geometry` other than
+  `ref_geometry` other than `ARC`, or a `field_geometry` other than
   `FOLLOWS_REF_GEOMETRY`/`VERTICALLY_PURE`, is reported. `L_sagitta` is an output
   parameter and is an error.
 - Note (MAD-X): `Kn0_from_g_ref: false` with no order-0 multipole set gives a bend with
