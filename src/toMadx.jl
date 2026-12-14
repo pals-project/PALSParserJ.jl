@@ -1483,9 +1483,9 @@ function _make_madx_ele(ele::YAMLNode)
           String(bendP[bkey]) == "ARC" ||
               println("$name: BendP.ref_geometry = $(String(bendP[bkey])) has no MAD-X " *
                       "equivalent; a MAD-X sbend is always an arc")
-        elseif bkey == "multipole_geometry"
+        elseif bkey == "field_geometry"
           String(bendP[bkey]) in ("FOLLOWS_REF_GEOMETRY", "VERTICALLY_PURE") ||
-              println("$name: BendP.multipole_geometry = $(String(bendP[bkey])) has no MAD-X " *
+              println("$name: BendP.field_geometry = $(String(bendP[bkey])) has no MAD-X " *
                       "equivalent, not translated")
         end
         push_attr!(tmp)
